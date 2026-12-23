@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | Azure DevOps 備份管理</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="/">
+            <span class="brand-icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></span>
+            <span>Azure DevOps <span class="brand-divider">備份管理</span></span>
+        </a>
+        <div class="top-actions">
+            <button id="theme" class="btn btn-sm btn-outline-secondary" type="button" aria-pressed="false">
+                <i class="bi bi-moon-stars" aria-hidden="true"></i> 深色模式
+            </button>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <form method="post" action="/account/logout">
+                    @Html.AntiForgeryToken()
+                    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> 登出</button>
+                </form>
+            }
+        </div>
+    </header>
+    @RenderBody()
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+

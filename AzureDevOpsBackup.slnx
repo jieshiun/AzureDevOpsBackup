@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AzureDevOpsBackup/AzureDevOpsBackup.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AzureDevOpsBackup.Tests/AzureDevOpsBackup.Tests.csproj" />
+  </Folder>
+</Solution>

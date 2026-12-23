@@ -1,0 +1,23 @@
+{
+  "rules": [
+    {
+      "enabled": true,
+      "name": "expire-normal-backups",
+      "type": "Lifecycle",
+      "definition": {
+        "filters": {
+          "blobTypes": ["blockBlob"],
+          "prefixMatch": ["backups/"],
+          "blobIndexMatch": [
+            { "name": "Retention", "op": "==", "value": "Normal" }
+          ]
+        },
+        "actions": {
+          "baseBlob": {
+            "delete": { "daysAfterCreationGreaterThan": 90 }
+          }
+        }
+      }
+    }
+  ]
+}

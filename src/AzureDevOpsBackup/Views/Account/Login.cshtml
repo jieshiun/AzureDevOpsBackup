@@ -1,0 +1,16 @@
+@model string
+@{ ViewData["Title"] = "管理員登入"; }
+<main class="login-panel">
+    <div class="login-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></div>
+    <h1>管理員登入</h1>
+    <form asp-action="Login" method="post">
+        <input type="hidden" name="returnUrl" value="@Model" />
+        <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+        <label for="username">帳號</label>
+        <input class="form-control mb-3" id="username" name="username" autocomplete="username" required />
+        <label for="password">密碼</label>
+        <input class="form-control mb-3" type="password" id="password" name="password" autocomplete="current-password" required />
+        <button class="btn btn-primary w-100" type="submit">登入</button>
+    </form>
+</main>
+

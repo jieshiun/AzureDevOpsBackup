@@ -1,0 +1,75 @@
+@{ ViewData["Title"] = "管理平台"; }
+<div class="portal">
+    <nav class="sidebar" aria-label="管理頁面">
+        <a href="?page=dashboard"><i class="bi bi-speedometer2" aria-hidden="true"></i> 儀表板</a>
+        <div class="nav-label">備份來源</div>
+        <a href="?page=organizations"><i class="bi bi-diagram-3" aria-hidden="true"></i> 組織</a>
+        <a href="?page=repositories"><i class="bi bi-git" aria-hidden="true"></i> 儲存庫</a>
+        <div class="nav-label">備份作業</div>
+        <a href="?page=tasks"><i class="bi bi-calendar3" aria-hidden="true"></i> 任務</a>
+        <a href="?page=history"><i class="bi bi-clock-history" aria-hidden="true"></i> 歷程</a>
+        <a href="?page=files"><i class="bi bi-archive" aria-hidden="true"></i> 備份檔案</a>
+        <a href="?page=unprotected"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> 未曾成功備份</a>
+        <div class="nav-label">系統管理</div>
+        <a href="?page=logs"><i class="bi bi-journal-text" aria-hidden="true"></i> 系統日誌</a>
+        <a href="?page=audit"><i class="bi bi-list-check" aria-hidden="true"></i> 操作稽核</a>
+        <a href="?page=notifications"><i class="bi bi-envelope" aria-hidden="true"></i> 通知紀錄</a>
+        <a href="?page=health"><i class="bi bi-heart-pulse" aria-hidden="true"></i> 系統健康</a>
+        <a href="?page=settings"><i class="bi bi-gear" aria-hidden="true"></i> 系統設定</a>
+    </nav>
+    <main id="management" class="content">
+        <div hidden id="antiforgery">@Html.AntiForgeryToken()</div>
+        <div class="page-heading">
+            <h1 id="page-title"></h1>
+            <div class="actions" id="toolbar"></div>
+        </div>
+        <nav id="task-views" class="task-views" aria-label="任務檢視" hidden></nav>
+        <div id="backup-format-guide" class="table-responsive mb-3" tabindex="0" role="region" aria-label="備份格式比較" hidden>
+            <table class="table table-sm align-middle mb-0 format-table">
+                <caption class="caption-top">備份格式比較</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">格式</th>
+                        <th scope="col">包含內容</th>
+                        <th scope="col">取用方式</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row">Bundle</th>
+                        <td>備份時的 Git 分支、標籤與可追溯的提交歷史。</td>
+                        <td>使用 <code>git clone --mirror repository.bundle restore.git</code> 還原 Git 儲存庫。</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">ZIP</th>
+                        <td>各分支在備份當下最新提交的檔案快照，按分支存放，並附 <code>_manifest.json</code> 清冊。</td>
+                        <td>解壓縮後即可從分支目錄取回個別檔案。</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p id="as-of" class="text-body-secondary"></p>
+        <div id="status" role="status" aria-live="polite"></div>
+        <form id="filters" class="actions filters"></form>
+        <section id="results" aria-label="查詢結果"></section>
+        <nav id="pagination" class="actions mt-3" aria-label="分頁"></nav>
+    </main>
+</div>
+<dialog id="editor" class="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+        <h2 id="editor-title"></h2>
+        <div class="editor-body">
+            <div id="editor-fields"></div>
+            <p id="editor-status" role="status"></p>
+        </div>
+        <div class="actions editor-footer">
+            <button type="button" id="close-editor" class="btn btn-outline-secondary">關閉</button>
+            <button type="submit" id="submit-editor" class="btn btn-primary">確認</button>
+        </div>
+    </form>
+</dialog>
+@section Scripts {
+    <script src="~/lib/chart.js/chart.umd.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+}
+
