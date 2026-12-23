@@ -12,57 +12,40 @@
 
 ```mermaid
 flowchart TB
-    Admin["管理員瀏覽器"]
-    DevOps["Azure DevOps Organizations<br/>專案、儲存庫與 Git refs"]
-    SendGrid["SendGrid"]
-    Mailbox["通知收件人"]
+    Web("MVC 管理介面")
+    Sync("同步與排程服務")
+    Tables("Table 設定與工作")
+    Admin("管理員")
+    Dispatch("待派送工作掃描")
+    Notify("通知與摘要服務")
+    Queue("Queue")
+    SendGrid("SendGrid")
+    Worker("備份 Worker")
+    Blob("Blob 雙檔備份")
+    Files("Azure Files 工作目錄")
+    DevOps("Azure DevOps")
 
-    subgraph AppService["Windows Code App Service · 同一個 .NET 10 MVC 應用程式"]
-        Web["Razor 管理介面與 JSON API<br/>Cookie 登入、CSRF、操作稽核"]
-        Schedule["排程與來源同步<br/>ScheduleLoop"]
-        Dispatch["工作派送<br/>DispatchLoop"]
-        Worker["備份執行<br/>WorkerLoop / BackupWorker"]
-        Git["Portable Git<br/>mirror → Bundle 與分支 ZIP"]
-        Maintenance["維護與完成事件投影<br/>MaintenanceLoop"]
-        Notifications["即時通知、失敗彙整與每日摘要<br/>MailLoop"]
-        Identity["系統指派 Managed Identity<br/>取得 Azure DevOps 存取權杖"]
-    end
+    Admin --> Web
+    Web -->|簽發 SAS| Admin
+    Admin -->|唯讀下載| Blob
+    Web --> Tables
+    Sync --> Tables
+    Sync --> DevOps
+    Tables --> Dispatch
+    Tables --> Notify
+    Dispatch --> Queue
+    Queue --> Worker
+    Worker -->|更新狀態| Tables
+    Worker --> Blob
+    Worker --> Files
+    Worker --> DevOps
+    Notify --> SendGrid
 
-    subgraph Storage["單一 Azure Storage Account"]
-        Tables["Azure Table · 九張資料表<br/>來源、任務、工作、歷程、設定與稽核"]
-        Queue["Azure Queue<br/>backup-jobs"]
-        Files["Azure Files · workspace<br/>掛載工作區與暫存產物"]
-        Backups["Blob · backups<br/>Bundle、ZIP 與保留標記"]
-        Control["Blob · control<br/>分散式租約、併發名額、共用金鑰環"]
-    end
-
-    Admin <-->|"HTTPS"| Web
-    Web <-->|"來源、任務、工作與查詢"| Tables
-    Web -->|"簽發單檔唯讀 SAS"| Backups
-    Admin -->|"透過短效 SAS 直接下載"| Backups
-    Web -->|"Cookie 金鑰環"| Control
-    Schedule <-->|"同步結果與排程工作"| Tables
-    Schedule -->|"REST 來源探索"| DevOps
-    Identity -.->|"身分驗證"| Schedule
-    Identity -.->|"身分驗證"| Git
-    Dispatch -->|"讀取 Pending 工作"| Tables
-    Dispatch -->|"派送"| Queue
-    Queue -->|"消費訊息"| Worker
-    Worker <-->|"狀態、心跳與完成事件"| Tables
-    Worker --> Git
-    Git -->|"HTTPS mirror clone"| DevOps
-    Git <-->|"讀寫暫存檔"| Files
-    Worker -->|"上傳與發布雙檔"| Backups
-    Worker -->|"同庫互斥與全站併發"| Control
-    Maintenance <-->|"歷程與下載索引投影、紀錄清理"| Tables
-    Maintenance -->|"檔案存在對帳"| Backups
-    Maintenance -->|"終態暫存清理"| Files
-    Notifications <-->|"通知事件與寄送結果"| Tables
-    Notifications -->|"Mail Send API"| SendGrid
-    SendGrid --> Mailbox
+    classDef default fill:#e5f3ff,stroke:#d3dce3,stroke-width:1.5px,color:#005ba8,rx:22,ry:22;
+    linkStyle default stroke:#999,stroke-width:1.5px;
 ```
 
-背景迴圈與 Web 共用應用程式及儲存資源；可有多個 App Service 執行個體，透過 `control` 的 Blob 租約協調排程、派送、維護、通知及備份併發。完成事件投影至歷程與檔案索引後，管理員才可透過介面取得下載連結。
+管理介面與背景服務部署於同一個 Windows App Service 應用程式。備份工作經 Queue 交由 Worker 執行，使用 Azure Files 作為暫存工作目錄，將 Bundle 與 ZIP 儲存至 Blob，並更新 Table 中的工作狀態。圖中僅呈現主要資料流；租約、共用金鑰環、完成事件投影與清理機制省略。
 
 - 部署於 Windows Code App Service；背景派送、備份、排程、維護與郵件均在同一應用程式執行。
 - 以系統指派 Managed Identity 存取 Azure DevOps；Git 使用 Portable Git for Windows。
