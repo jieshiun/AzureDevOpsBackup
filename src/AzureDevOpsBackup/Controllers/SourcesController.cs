@@ -114,7 +114,9 @@ public sealed class SourcesController(BackupStorage storage, TimeProvider clock,
             organizations = organizations.Select(org => new
             {
                 organization = Present(org),
-                projects = projects[org.RowKey].Select(project => new
+                projects = projects[org.RowKey]
+                    .Where(project => project.GetString("SourceState") != "Missing")
+                    .Select(project => new
                 {
                     project = Present(project),
                     repositories = repositories[project.RowKey].Select(repo =>
