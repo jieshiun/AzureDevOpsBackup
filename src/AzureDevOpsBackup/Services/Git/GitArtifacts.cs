@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace AzureDevOpsBackup.Services.Git;
 
-public sealed record ArtifactPair(string Bundle, string Zip, int BranchCount);
+public sealed record ArtifactPair(string Bundle, string? Zip, int BranchCount);
 
 public static class GitArtifacts
 {
@@ -22,7 +22,7 @@ public static class GitArtifacts
     }
 
     public static async Task<ArtifactPair?> CreateAsync(GitProcess git, string mirror, string output,
-        string? defaultRef, Func<string, CancellationToken, Task> phase, CancellationToken ct)
+        string? defaultRef, Func<string, CancellationToken, Task> phase, CancellationToken ct, bool backupZip = true)
     {
         var safeDirectory = MirrorSafeDirectory(mirror);
         string[] MirrorCommand(params string[] args) => ["-c", safeDirectory, "-C", mirror, .. args];
@@ -42,6 +42,9 @@ public static class GitArtifacts
         var zip = Path.Combine(output, "repository.zip");
         await phase("Bundle", ct);
         await git.BytesAsync(MirrorCommand("bundle", "create", bundle, "--all"), ct);
+
+        if (!backupZip)
+            return new(bundle, null, entries.Count(e => e[1].StartsWith("refs/heads/", StringComparison.Ordinal)));
 
         await phase("Zip", ct);
         var branches = new List<BranchManifest>();

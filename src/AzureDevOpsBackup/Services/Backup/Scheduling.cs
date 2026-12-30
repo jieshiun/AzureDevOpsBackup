@@ -182,7 +182,7 @@ public sealed class Scheduling(BackupStorage storage, JobStore jobs, Discovery d
                 if (org?.GetBoolean("Enabled") != true || org.GetString("SyncState") != "Succeeded")
                     continue;
                 var result = await jobs.EnqueueAsync(target, batch, "Scheduled", key, "System", token, slot.Due,
-                    taskName: task.Name);
+                    taskName: task.Name, taskId: task.Id);
                 if (result.Conflict)
                     await storage.AuditAsync(now, "BackupTask", task.Id, "Conflict", target.RepoKey, token, category: "System");
             }

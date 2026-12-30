@@ -77,6 +77,8 @@ public sealed class Maintenance(BackupStorage storage, JobStore jobs, BackupWork
             {
                 try
                 {
+                    if (index.GetString(kind + "ExistsState") == "NotBackedUp")
+                        continue;
                     await storage.Backups.GetBlobClient(index.GetString(kind + "Path")).GetPropertiesAsync(cancellationToken: ct);
                     index[kind + "ExistsState"] = "Exists";
                 }
@@ -86,7 +88,7 @@ public sealed class Maintenance(BackupStorage storage, JobStore jobs, BackupWork
                 }
             }
             index["CheckedUtc"] = index["UpdatedUtc"] = clock.GetUtcNow();
-            if (index.GetString("BundleExistsState") == "Missing" && index.GetString("ZipExistsState") == "Missing" &&
+            if (index.GetString("BundleExistsState") == "Missing" && (index.GetString("ZipExistsState") is "Missing" or "NotBackedUp") &&
                 index.GetDateTimeOffset("CreatedUtc") < cutoff)
                 await storage[JobStore.Histories].DeleteEntityAsync(index.PartitionKey, index.RowKey, index.ETag, ct);
             else

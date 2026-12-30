@@ -18,7 +18,7 @@
         NoAdditionalFailures: "無新增失敗", Suppressed: "略過寄送",
         Schedule: "排程", BackupTask: "備份任務", QueueQuarantine: "佇列訊息隔離",
         Missed: "錯過排程", Conflict: "工作衝突", Checked: "已核對", UnsupportedMessage: "不支援的訊息",
-        Accepted: "已受理", SendFailed: "寄送失敗", Exists: "可用",
+        Accepted: "已受理", SendFailed: "寄送失敗", Exists: "可用", NotBackedUp: "未備份",
         Manual: "手動", Scheduled: "排程", Daily: "每日", Inherit: "繼承", Off: "停用",
         All: "全部", Include: "納入名單", Exclude: "排除名單", AbnormalOnly: "僅異常",
         Init: "初始化", Auth: "驗證身分", Clone: "鏡像複製", Bundle: "產製 Bundle", Zip: "產製 ZIP",
@@ -284,6 +284,14 @@
     }
     const list = value => String(value || "").split(/[\n,;]+/).map(part => part.trim()).filter(Boolean);
     const guid = () => crypto.randomUUID().replaceAll("-", "");
+    function taskDuration(milliseconds) {
+        if (milliseconds == null) return "尚無紀錄";
+        const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor(seconds % 3600 / 60);
+        return [hours ? hours + " 小時" : "", minutes ? minutes + " 分" : "",
+            seconds % 60 || !seconds ? seconds % 60 + " 秒" : ""].filter(Boolean).join(" ");
+    }
     const elapsed = row => row.StartedUtc ? Math.max(0, Math.floor(((row.EndedUtc ? Date.parse(row.EndedUtc) : Date.now()) -
         Date.parse(row.StartedUtc)) / 1000)) + " 秒" : "—";
 
@@ -500,7 +508,8 @@
             ["原因", "reason"]] },
         tasks: { columns: [["任務名稱", "name"], ["備份範圍", row =>
             `${row.scope.organizations.length} 個組織、${row.scope.projects.length} 個專案、${row.scope.repositories.length} 個儲存庫`, "scope"],
-            ["每日時間（台灣）", "localTime"], ["啟用排程", "enabled"], ["下次執行", "nextDueUtc"]],
+            ["每日時間（台灣）", "localTime"], ["啟用排程", "enabled"], ["下次執行", "nextDueUtc"],
+            ["上次執行耗時", row => taskDuration(row.lastDurationMs), "lastDurationMs"]],
             actions: row => [
                 runTaskButton(row),
                 button("編輯任務", () => editTask(row)),
@@ -545,7 +554,7 @@
         files: { columns: [["儲存庫", row => names(row).repository, "repository"], ["建立時間", "CreatedUtc"],
             ["Bundle 容量", row => formatFileSize(row.BundleBytes), "BundleBytes"], ["Bundle", "BundleExistsState"],
             ["ZIP 容量", row => formatFileSize(row.ZipBytes), "ZipBytes"], ["ZIP", "ZipExistsState"]],
-            actions: row => ["bundle", "zip"].map(kind => button(kind === "zip" ? "下載 ZIP" : "下載 Bundle", async () => {
+            actions: row => ["bundle", "zip"].filter(kind => row[kind === "zip" ? "ZipExistsState" : "BundleExistsState"] !== "NotBackedUp").map(kind => button(kind === "zip" ? "下載 ZIP" : "下載 Bundle", async () => {
                 const response = await request("/api/files/" + row.rowKey + "/sas", { kind, repoKey: row.partitionKey.slice(6) });
                 const link = node("a", "開啟下載連結（有效至 " + render(response.expiresUtc) + "）", "btn btn-primary");
                 link.href = response.url; link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -635,7 +644,7 @@
             ["備份資格", "篩選符合或不符合資格的儲存庫。套用後會展開相關組織與專案，資格不符時會顯示原因。"],
             ["來源已找不到", "表示完整同步時未找到該來源。確認 Azure DevOps 端確實已刪除之後，再使用「確認刪除」。"]
         ]],
-        tasks: ["建立和管理每日備份排程，時間以台灣時間為準。", [
+        tasks: ["建立和管理每日備份排程，時間以台灣時間為準。上次執行耗時包含最近一批已結束工作的排隊時間，供等待時間參考；實際耗時會隨備份範圍與系統負載改變。", [
             ["備份範圍", "可按名稱選擇組織、專案或儲存庫。選擇組織或專案會涵蓋其下符合資格的儲存庫。"],
             ["立即執行", "可手動執行已建立的任務，並切換到「執行工作」查看進度。"]
         ]],
@@ -1072,10 +1081,10 @@
             issueTable(data.staleRepositories, [["狀態", () => node("span", "逾期", "status-pill text-danger"), "status"],
                 ["最後成功備份", "lastSuccessUtc"]], "逾期未成功", { key: "lastSuccessUtc", direction: "asc" }));
     }
-    const generalLabels = { concurrency: "併發數", timeoutMinutes: "逾時分鐘", catchUpHours: "補執行時數",
+    const generalLabels = { backupZip: "備份 ZIP", concurrency: "併發數", timeoutMinutes: "逾時分鐘", catchUpHours: "補執行時數",
         sasMinutes: "SAS 分鐘", syncTime: "同步時間", checkTime: "核對時間", purgeTime: "清除時間",
         recordRetentionDays: "紀錄保留天數", staleHours: "逾期時數" };
-    const generalDescriptions = {
+    const generalDescriptions = { backupZip: "是否產生並上傳 ZIP。關閉可節省時間與空間，仍保留 Bundle 完整備份。下一次工作開始時生效，不影響既有備份。",
         concurrency: "同一時間最多可執行的備份工作數。",
         timeoutMinutes: "單次備份可執行的最長時間。超過此時間會停止工作並記為逾時。",
         catchUpHours: "錯過排定時間後，仍可補執行的時數。超出此範圍會記為錯過排程。",
@@ -1091,9 +1100,13 @@
     function settingsEditor(name, payload, path, labels) {
         const fields = Object.entries(payload.settings).map(([key, value]) => {
             const input = field(labels[key] || key, key,
-                Array.isArray(value) ? value.join("\n") : value, Array.isArray(value) ? "textarea" :
+                Array.isArray(value) ? value.join("\n") : typeof value === "boolean" ? String(value) : value, Array.isArray(value) ? "textarea" :
                 typeof value === "number" ? "number" : key.endsWith("Time") ? "time" : "text",
-                key === "summaryMode" ? ["Daily", "AbnormalOnly", "Off"] : null);
+                typeof value === "boolean" ? ["true", "false"] : key === "summaryMode" ? ["Daily", "AbnormalOnly", "Off"] : null);
+            if (typeof value === "boolean") {
+                for (const option of input.querySelectorAll("option"))
+                    option.textContent = option.value === "true" ? "開啟" : "關閉";
+            }
             if (key === "recordRetentionDays") {
                 input.lastElementChild.min = "1";
                 input.lastElementChild.required = true;
@@ -1102,14 +1115,14 @@
         });
         edit(name, fields, async form => {
             const changed = Object.fromEntries(Object.entries(payload.settings).map(([key, value]) => [key,
-                Array.isArray(value) ? list(form.get(key)) : typeof value === "number" ? Number(form.get(key)) : form.get(key)]));
+                Array.isArray(value) ? list(form.get(key)) : typeof value === "number" ? Number(form.get(key)) : typeof value === "boolean" ? form.get(key) === "true" : form.get(key)]));
             await request(path, { settings: changed, etag: payload.etag });
         });
     }
     async function renderSettings() {
         const [general, mail] = await Promise.all([request("/api/settings/general"), request("/api/settings/mail")]);
         function settingsTable(label, settings, labels, descriptions) {
-            const rows = Object.entries(settings).map(([key, value]) => ({ key: labels[key], value, description: descriptions?.[key] }));
+            const rows = Object.entries(settings).map(([key, value]) => ({ key: labels[key], value: typeof value === "boolean" ? (value ? "開啟" : "關閉") : value, description: descriptions?.[key] }));
             const headings = [["項目", "key"], ["目前值", "value"]];
             if (descriptions) headings.push(["用途說明", "description"]);
             const output = table(rows, headings, null, label);

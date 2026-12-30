@@ -135,6 +135,8 @@ public sealed class ArchiveController(BackupStorage storage, TimeProvider clock,
                 return Error(409, "PublicationPending");
         }
         var column = input.Kind == "bundle" ? "Bundle" : "Zip";
+        if (index.GetString(column + "ExistsState") == "NotBackedUp")
+            return Error(404, "BackupFileMissing");
         await AuditAsync("IssueSas", id, ct, input.Kind);
         var expires = Now.AddMinutes((await configuration.GeneralAsync(ct)).SasMinutes);
         Response.Headers.CacheControl = "no-store";

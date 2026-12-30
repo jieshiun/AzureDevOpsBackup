@@ -51,6 +51,19 @@ public sealed class GitArtifactIntegrationTests : IDisposable
         Run("-C", repo, "tag", "v1");
         var mirror = Path.Combine(repo, ".git");
 
+        var phases = new List<string>();
+        var bundleOnly = await GitArtifacts.CreateAsync(new GitProcess(GitExecutable(), root), mirror,
+            Path.Combine(root, "bundle-only"), "refs/heads/main",
+            (phase, _) => { phases.Add(phase); return Task.CompletedTask; }, Ct, backupZip: false);
+        Assert.NotNull(bundleOnly);
+        Assert.Null(bundleOnly.Zip);
+        Assert.Equal(3, bundleOnly.BranchCount);
+        Assert.DoesNotContain("Zip", phases);
+        Assert.False(File.Exists(Path.Combine(root, "bundle-only", "repository.zip")));
+        var bundleRestore = Path.Combine(root, "bundle-restore");
+        Run("clone", "--mirror", "--ref-format=reftable", bundleOnly.Bundle, bundleRestore);
+        Assert.Equal(Run("-C", mirror, "show-ref"), Run("-C", bundleRestore, "show-ref"));
+
         var originalRefs = Run("-C", mirror, "show-ref");
         var git = new GitProcess(GitExecutable(), root);
         for (var attempt = 1; attempt <= 2; attempt++)
@@ -63,6 +76,7 @@ public sealed class GitArtifactIntegrationTests : IDisposable
             Run("clone", "--mirror", "--ref-format=reftable", artifacts.Bundle, restored);
             Assert.Equal(originalRefs, Run("-C", restored, "show-ref"));
 
+            Assert.NotNull(artifacts.Zip);
             using var archive = ZipFile.OpenRead(artifacts.Zip);
             Assert.Equal(3, archive.Entries.Count(item => item.Name == "binary.dat"));
             foreach (var path in archive.Entries.Where(item => item.Name == "binary.dat").Select(item => item.FullName))
@@ -96,6 +110,7 @@ public sealed class GitArtifactIntegrationTests : IDisposable
         var artifacts = await GitArtifacts.CreateAsync(git, repo, Path.Combine(root, "tag"), null, (_, _) => Task.CompletedTask, Ct);
         Assert.NotNull(artifacts);
         Assert.Equal(0, artifacts.BranchCount);
+        Assert.NotNull(artifacts.Zip);
         using var archive = ZipFile.OpenRead(artifacts.Zip);
         Assert.Equal("_manifest.json", Assert.Single(archive.Entries).FullName);
         var restored = Path.Combine(root, "restore");

@@ -118,6 +118,18 @@ public sealed class RulesTests
     }
 
     [Fact]
+    public async Task BundleOnlyDoesNotUploadZip()
+    {
+        var blobs = new ResponseLossBlobs();
+        var result = await new PairTransfer(blobs).UploadAsync(
+            new("new.bundle", "new.zip"), new("bundle", null, 2), "repo", "job", default);
+        Assert.Null(result.ZipETag);
+        Assert.Equal(0, result.ZipBytes);
+        Assert.Equal(2, result.BranchCount);
+        Assert.Contains("new.bundle", blobs.Present);
+        Assert.DoesNotContain("new.zip", blobs.Present);
+    }
+    [Fact]
     public async Task ZipResponseLossRollsBackBothCurrentPathsAndLeavesPriorPaths()
     {
         var blobs = new ResponseLossBlobs();

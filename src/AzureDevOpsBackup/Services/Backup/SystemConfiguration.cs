@@ -4,7 +4,7 @@ namespace AzureDevOpsBackup.Services.Backup;
 
 public sealed record GeneralConfiguration(int Concurrency = 2, int TimeoutMinutes = 60, int CatchUpHours = 12,
     int SasMinutes = 15, string SyncTime = "01:00", string CheckTime = "06:00", string PurgeTime = "07:00",
-    int StaleHours = 36, int RecordRetentionDays = 365);
+    int StaleHours = 36, int RecordRetentionDays = 365, bool BackupZip = true);
 
 public sealed class SystemConfiguration(BackupStorage storage)
 {
@@ -17,7 +17,7 @@ public sealed class SystemConfiguration(BackupStorage storage)
             row.GetInt32("CatchUpHours") ?? 12, row.GetInt32("SasMinutes") ?? 15,
             row.GetString("SyncTime") ?? "01:00", row.GetString("CheckTime") ?? "06:00",
             row.GetString("PurgeTime") ?? "07:00", row.GetInt32("StaleHours") ?? 36,
-            row.GetInt32("RecordRetentionDays") is int days && days > 0 ? days : 365);
+            row.GetInt32("RecordRetentionDays") is int days && days > 0 ? days : 365, row.GetBoolean("BackupZip") ?? true);
     }
 }
 

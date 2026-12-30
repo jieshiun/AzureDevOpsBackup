@@ -98,6 +98,8 @@ public sealed class PairTransfer(IBackupBlobs blobs)
     public async Task<PublishedPair> UploadAsync(JobPaths paths, ArtifactPair artifacts, string repo, string id, CancellationToken ct)
     {
         var bundle = await blobs.UploadAsync(paths.Bundle, artifacts.Bundle, repo, id, "bundle", ct);
+        if (artifacts.Zip is null)
+            return new(bundle.Tag.ToString(), null, bundle.Bytes, 0, artifacts.BranchCount);
         var zip = await blobs.UploadAsync(paths.Zip, artifacts.Zip, repo, id, "zip", ct);
         return new(bundle.Tag.ToString(), zip.Tag.ToString(), bundle.Bytes, zip.Bytes, artifacts.BranchCount);
     }

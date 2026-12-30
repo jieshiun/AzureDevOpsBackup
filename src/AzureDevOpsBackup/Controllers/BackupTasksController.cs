@@ -16,12 +16,17 @@ public sealed class BackupTasksController(BackupStorage storage, TimeProvider cl
         string? sort = null, string? direction = null)
     {
         var rows = await ReadRowsAsync(Storage.Query(BackupTask.Table, $"PartitionKey eq {BackupTask.Partition}", ct), ct);
+        var runs = await ReadRowsAsync(Storage.Query(JobStore.Jobs,
+            $"RowKey ge {"JOB_"} and RowKey lt {"JOB`"}", ct), ct);
+        var durations = TaskRunDuration.Latest(runs);
         var now = Now;
         var tasks = rows.Where(row => !BackupTask.IsDeleted(row)).Select(BackupTask.Read)
             .Select(task => new { task.Id, task.Name, task.LocalTime, task.Enabled, task.Scope, etag = task.ETag,
+                lastDurationMs = durations.GetValueOrDefault(task.Id),
                 nextDueUtc = Scheduling.Next(task.Rule, now) }).ToArray();
         var ordered = SortRows(tasks, task => sort switch
         {
+            "lastDurationMs" => task.lastDurationMs,
             "scope" => (task.Scope.Organizations.Length + task.Scope.Projects.Length + task.Scope.Repositories.Length),
             "localTime" => task.LocalTime, "enabled" => task.Enabled, "nextDueUtc" => task.nextDueUtc,
             _ => task.Name

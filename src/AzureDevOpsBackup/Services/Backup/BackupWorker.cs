@@ -78,7 +78,7 @@ public sealed class BackupWorker(BackupStorage storage, JobStore jobs, LeaseMana
                 await GitArtifacts.CloneAsync(git, target.Organization, target.SourceProjectId,
                     target.SourceRepoId, mirror, token, work.Token);
                 var artifacts = await GitArtifacts.CreateAsync(git, mirror, Path.Combine(directory, "out"),
-                    target.DefaultRef, PhaseAsync, work.Token);
+                    target.DefaultRef, PhaseAsync, work.Token, configuration.BackupZip);
                 if (artifacts is null)
                 {
                     status = "Skipped";
@@ -99,7 +99,8 @@ public sealed class BackupWorker(BackupStorage storage, JobStore jobs, LeaseMana
                     else
                     {
                         await blobs.MarkPublishedAsync(paths.Bundle, repoKey, id, "bundle", committing.Token);
-                        await blobs.MarkPublishedAsync(paths.Zip, repoKey, id, "zip", committing.Token);
+                        if (publication.ZipETag is not null)
+                            await blobs.MarkPublishedAsync(paths.Zip, repoKey, id, "zip", committing.Token);
                         committing.Token.ThrowIfCancellationRequested();
                         await jobs.FinishAsync(claim, "Completed", null, publication, true, committing.Token);
                         status = "Completed";

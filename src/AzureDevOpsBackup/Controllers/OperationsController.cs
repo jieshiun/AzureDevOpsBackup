@@ -50,6 +50,7 @@ public sealed class OperationsController(BackupStorage storage, TimeProvider clo
             row["PurgeTime"] = values.PurgeTime;
             row["RecordRetentionDays"] = values.RecordRetentionDays;
             row["StaleHours"] = values.StaleHours;
+            row["BackupZip"] = values.BackupZip;
             row.Remove("PollSeconds");
         });
     }

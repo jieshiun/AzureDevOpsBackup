@@ -12,7 +12,7 @@ public sealed record BackupTarget(string RepoKey, string OrgKey, string ProjectI
     bool Eligible);
 
 public sealed record JobPaths(string Bundle, string Zip);
-public sealed record PublishedPair(string BundleETag, string ZipETag, long BundleBytes, long ZipBytes, int BranchCount);
+public sealed record PublishedPair(string BundleETag, string? ZipETag, long BundleBytes, long ZipBytes, int BranchCount);
 public sealed record QueueJob(int V, string RepoKey, string JobId, string BatchId, string Trigger, DateTimeOffset CreatedUtc);
 
 public sealed class JobStore(BackupStorage storage, TimeProvider time)
@@ -105,7 +105,7 @@ public sealed class JobStore(BackupStorage storage, TimeProvider time)
 
     public async Task<(string? Job, bool Conflict)> EnqueueAsync(BackupTarget target, string batch,
         string trigger, string dedupKey, string user, CancellationToken ct, DateTimeOffset? due = null,
-        string? rerunOf = null, string? taskName = null)
+        string? rerunOf = null, string? taskName = null, string? taskId = null)
     {
         var repo = target.RepoKey;
         if (await storage.ReadAsync(Jobs, repo, dedupKey, ct) is { } previous)
@@ -124,6 +124,8 @@ public sealed class JobStore(BackupStorage storage, TimeProvider time)
         row["BatchId"] = batch;
         if (taskName is not null)
             row["TaskName"] = taskName;
+        if (taskId is not null)
+            row["TaskId"] = taskId;
         row["Trigger"] = trigger;
         row["SlotKey"] = due.HasValue ? dedupKey : null;
         row["RequestedBy"] = user;
@@ -289,12 +291,13 @@ public sealed class JobStore(BackupStorage storage, TimeProvider time)
             index["NamesJson"] = row.GetString("SettingsJson");
             index["CreatedUtc"] = row.GetDateTimeOffset("CreatedUtc");
             index["BundlePath"] = paths.Bundle;
-            index["ZipPath"] = paths.Zip;
+            index["ZipPath"] = publication.ZipETag is not null ? paths.Zip : null;
             index["BundleETag"] = publication.BundleETag;
             index["ZipETag"] = publication.ZipETag;
             index["BundleBytes"] = publication.BundleBytes;
             index["ZipBytes"] = publication.ZipBytes;
-            index["BundleExistsState"] = index["ZipExistsState"] = "Exists";
+            index["BundleExistsState"] = "Exists";
+            index["ZipExistsState"] = publication.ZipETag is not null ? "Exists" : "NotBackedUp";
             index["CheckedUtc"] = now;
             try { await storage[Histories].AddEntityAsync(index, ct); }
             catch (RequestFailedException e) when (e.Status == 409) { }

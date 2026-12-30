@@ -164,7 +164,10 @@ public sealed class JobsController(BackupStorage storage, TimeProvider clock, Jo
             var request = BackupStorage.Row("REQUESTS", "BATCH_" + requestId, Now);
             request["TargetsJson"] = JsonSerializer.Serialize(selected, JobStore.Json);
             if (task is not null)
+            {
                 request["TaskName"] = task.Name;
+                request["TaskId"] = task.Id;
+            }
             await Storage[JobStore.Jobs].AddEntityAsync(request, ct);
             current = await Storage.ReadAsync(JobStore.Jobs, request.PartitionKey, request.RowKey, ct);
         }
@@ -180,7 +183,7 @@ public sealed class JobsController(BackupStorage storage, TimeProvider clock, Jo
                 continue;
             }
             var result = await jobs.EnqueueAsync(target, batch, "Manual", "REQ_" + requestId, Operator, ct,
-                rerunOf: rerun, taskName: current?.GetString("TaskName"));
+                rerunOf: rerun, taskName: current?.GetString("TaskName"), taskId: current?.GetString("TaskId") ?? task?.Id);
             if (result.Job is { } job)
                 results.Add(new { repoKey = key, jobId = job });
             else if (result.Conflict)
