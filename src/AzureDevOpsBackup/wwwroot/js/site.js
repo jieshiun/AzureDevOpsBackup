@@ -440,7 +440,8 @@
             edit("再次確認來源刪除", [], async () => {
                 await request("/api/repositories/" + row.rowKey + "/confirm-deletion",
                     { projectId: row.partitionKey, etag: row.etag, confirmed: true, reason });
-            }, "確認來源「" + row.Name + "」已刪除後，系統會取消尚未結束的備份工作。既有備份依儲存帳戶的生命週期政策處理。");
+                return "已確認來源刪除，並從儲存庫及未曾成功備份清單移除。";
+            }, "確認來源「" + row.Name + "」已刪除後，系統會取消尚未結束的備份工作，並從儲存庫、未曾成功備份清單及儲存庫統計中移除。既有備份依儲存帳戶的生命週期政策處理。");
             return null;
         }, row.Name);
     }

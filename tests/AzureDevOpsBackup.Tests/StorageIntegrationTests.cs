@@ -17,6 +17,57 @@ namespace AzureDevOpsBackup.Tests;
 public sealed class StorageIntegrationTests
 {
     [AzuriteFact]
+    public async Task ConfirmedDeletedRepositoriesAreHiddenFromCatalogUnprotectedAndTargets()
+    {
+        const string development = "UseDevelopmentStorage=true";
+        var tables = new TableServiceClient(development);
+        var storage = new BackupStorage(tables, new BlobContainerClient(development, "backups"),
+            new BlobContainerClient(development, "control"), new QueueClient(development, "jobs"));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        var ct = timeout.Token;
+        foreach (var name in new[] { "Organizations", "Projects", "Repositories", "BackupJobs" })
+            await tables.CreateTableIfNotExistsAsync(name, ct);
+        var clock = TimeProvider.System;
+        var org = BackupStorage.Row("ORG", Guid.NewGuid().ToString("N"), clock.GetUtcNow());
+        org["Name"] = "Deletion test";
+        org["Enabled"] = true;
+        await storage["Organizations"].AddEntityAsync(org, ct);
+        var project = BackupStorage.Row(org.RowKey, Guid.NewGuid().ToString("N"), clock.GetUtcNow());
+        project["SourceProjectId"] = project.RowKey;
+        project["Name"] = "Project";
+        project["Enabled"] = true;
+        project["SourceState"] = "Active";
+        project["SelectionMode"] = "All";
+        await storage["Projects"].AddEntityAsync(project, ct);
+        var keys = new Dictionary<string, string>();
+        foreach (var state in new[] { "Active", "Missing", "Disabled", "Deleted" })
+        {
+            var repo = BackupStorage.Row(project.RowKey, Guid.NewGuid().ToString("N"), clock.GetUtcNow());
+            keys[state] = repo.RowKey;
+            repo["Name"] = state;
+            repo["SourceRepoId"] = repo.RowKey;
+            repo["SourceState"] = state;
+            await storage["Repositories"].AddEntityAsync(repo, ct);
+        }
+        var controller = new SourcesController(storage, clock, null!, null!, null!, null!);
+        var tree = JsonSerializer.SerializeToElement(Assert.IsType<JsonResult>(await controller.RepositoryTree(ct)).Value, JobStore.Json);
+        var organization = Assert.Single(tree.GetProperty("organizations").EnumerateArray(),
+            item => item.GetProperty("organization").GetProperty("rowKey").GetString() == org.RowKey);
+        var repos = organization.GetProperty("projects")[0].GetProperty("repositories");
+        Assert.Equal(3, repos.GetArrayLength());
+        Assert.DoesNotContain(repos.EnumerateArray(), item => item.GetProperty("rowKey").GetString() == keys["Deleted"]);
+        var unprotected = JsonSerializer.SerializeToElement(Assert.IsType<JsonResult>(
+            await controller.UnprotectedRepositories(null, ct, orgKey: org.RowKey)).Value, JobStore.Json);
+        Assert.Equal(3, unprotected.GetProperty("items").GetArrayLength());
+        Assert.DoesNotContain(unprotected.GetProperty("items").EnumerateArray(),
+            item => item.GetProperty("repoKey").GetString() == keys["Deleted"]);
+        var targets = (await new JobStore(storage, clock).TargetsAsync(ct)).Where(target => target.OrgKey == org.RowKey).ToArray();
+        Assert.Equal(3, targets.Length);
+        Assert.DoesNotContain(targets, target => target.RepoKey == keys["Deleted"]);
+        Assert.NotNull(await storage.ReadAsync("Repositories", project.RowKey, keys["Deleted"], ct));
+    }
+
+    [AzuriteFact]
     public async Task BackupTaskSchedulesSelectedRepositoriesOnceAndStopsAfterDeletion()
     {
         const string development = "UseDevelopmentStorage=true";

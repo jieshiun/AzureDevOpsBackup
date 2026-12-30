@@ -13,6 +13,20 @@ public sealed class RulesTests
     private static readonly DateTimeOffset Due = DateTimeOffset.Parse("2026-12-16T18:00:00Z");
 
     [Theory]
+    [InlineData("Deleted", true)]
+    [InlineData("Missing", false)]
+    [InlineData("Disabled", false)]
+    [InlineData("Active", false)]
+    [InlineData(null, false)]
+    public void OnlyConfirmedDeletionRemovesRepositoryFromCatalog(string? state, bool expected)
+    {
+        var repo = new TableEntity();
+        if (state is not null)
+            repo["SourceState"] = state;
+        Assert.Equal(expected, JobStore.IsRepositoryDeleted(repo));
+    }
+
+    [Theory]
     [InlineData("All", false, true, true)]
     [InlineData("All", true, false, true)]
     [InlineData("All", false, null, true)]

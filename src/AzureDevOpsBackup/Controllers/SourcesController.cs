@@ -229,6 +229,7 @@ public sealed class SourcesController(BackupStorage storage, TimeProvider clock,
         var projects = (await ReadRowsAsync(Storage["Projects"].QueryAsync<TableEntity>(cancellationToken: ct), ct))
             .ToLookup(project => project.PartitionKey, StringComparer.Ordinal);
         var repositories = (await ReadRowsAsync(Storage["Repositories"].QueryAsync<TableEntity>(cancellationToken: ct), ct))
+            .Where(repository => !JobStore.IsRepositoryDeleted(repository))
             .ToLookup(repository => repository.PartitionKey, StringComparer.Ordinal);
         return (organizations, projects, repositories);
     }

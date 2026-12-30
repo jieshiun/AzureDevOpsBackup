@@ -21,6 +21,7 @@ public sealed class JobStore(BackupStorage storage, TimeProvider time)
     public const string Histories = "BackupHistories";
     internal static readonly string[] HistoryJobFields = ["TaskName", "Phase", "RequestedBy", "RerunOf"];
     public static bool IsHistoryDeleted(TableEntity row) => row.GetDateTimeOffset("DeletedUtc").HasValue;
+    public static bool IsRepositoryDeleted(TableEntity row) => row.GetString("SourceState") == "Deleted";
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static readonly TimeZoneInfo Taipei = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
 
@@ -67,6 +68,8 @@ public sealed class JobStore(BackupStorage storage, TimeProvider time)
             {
                 await foreach (var repo in storage.Query("Repositories", $"PartitionKey eq {project.RowKey}", ct))
                 {
+                    if (IsRepositoryDeleted(repo))
+                        continue;
                     targets.Add(new(repo.RowKey, org.RowKey, project.RowKey, org.GetString("Name")!,
                         Guid.Parse(project.GetString("SourceProjectId")!), Guid.Parse(repo.GetString("SourceRepoId")!),
                         project.GetString("Name")!, repo.GetString("Name")!, repo.GetString("DefaultRef"),
